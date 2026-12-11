@@ -12,6 +12,7 @@ Nii saab uurida, kuidas erinevates tingimustes osutuvad erinevad omadused kasuli
 Praeguses alfaversioonis on olemas graafiline maailm, juhuslikult liikuvad organismid ja toidu genereerimine.
 Toidu otsimise mehaanika, söömine ning evolutsiooniloogika on edasised arendused.
 """
+import math
 import pygame
 import random
 
@@ -22,23 +23,57 @@ configx, configy = 1000, 1000
 class Organism:
     """Üks olend simulatsioonis.
 
-    Praegu on organismil ainult asukoht (x, y). (x, y) on organismi ümbritseva
+    Organismil on asukoht (x, y), kiirus ja nägemisulatus. (x, y) on organismi ümbritseva
     10x10 ruudu vasak ülanurk; organismi ring joonistatakse selle ruudu sisse.
-    Hiljem saab siia lisada pärilikud omadused (kiirus, nägemisulatus, energia).
+    Kiirus on suurim pikslite arv, mille võrra organism ühe sammuga liigub.
+    Nägemisulatus on kaugus pikslites, kust organism toitu märkab.
+    Hiljem saab siia lisada teisi pärilikke omadusi (energia).
     """
 
-    def __init__(self, x, y):
-        # __init__ käivitub siis, kui loome uue organismi: Organism(x, y)
+    def __init__(self, x, y, kiirus, nägemisulatus=50):
+        # __init__ käivitub siis, kui loome uue organismi: Organism(x, y, kiirus)
         # self tähendab "see konkreetne organism"; self.x on just selle organismi x
         self.x = x
         self.y = y
+        self.kiirus = kiirus
+        self.nägemisulatus = nägemisulatus
+    
+    def samm(self, toit):
+        # 1) Otsime lähima toidu, mida organism näeb.
+        #    lähim_toit jääb None-iks, kui ühtegi toitu pole nägemisulatuses.
+        lähim_toit = None
+        lähim_kaugus = self.nägemisulatus  # kaugemal olevaid toite ei näe
+        for toit_x, toit_y in toit:
+            # kaugus organismist toiduni (Pythagorase teoreem: sqrt(x² + y²))
+            kaugus = math.hypot(toit_x - self.x, toit_y - self.y)
+            if kaugus <= lähim_kaugus:
+                lähim_kaugus = kaugus
+                lähim_toit = (toit_x, toit_y)
 
-    def samm(self):
-        # Liigume juhuslikult kuni 5 pikslit igas suunas.
-        # min(...) ei lase x-il minna üle configx - 10 (ring jääks muidu ekraanist välja),
-        # max(0, ...) ei lase x-il minna alla nulli. Sama y-ga.
-        self.x = max(0, min(configx - 10, self.x + random.randint(-5, 5)))
-        self.y = max(0, min(configy - 10, self.y + random.randint(-5, 5)))
+        if lähim_toit is not None:
+            # 2a) Nägi toitu: liigume selle poole otse, sirgjoones.
+            toit_x, toit_y = lähim_toit
+            x1 = toit_x - self.x
+            y1 = toit_y - self.y
+            if lähim_kaugus <= self.kiirus:
+                # Toit on nii lähedal, et jõuame ühe sammuga kohale.
+                # (Muidu astuksime üle ja hakkaksime edasi-tagasi võnkuma.)
+                self.x = toit_x
+                self.y = toit_y
+            else:
+                # x1 / kaugus ja y1 / kaugus on suund pikkusega 1;
+                # korrutame kiirusega, et samm oleks täpselt self.kiirus pikslit pikk.
+                self.x += x1 / lähim_kaugus * self.kiirus
+                self.y += y1 / lähim_kaugus * self.kiirus
+        else:
+            # 2b) Ei näinud midagi: juhuslik samm, kuni self.kiirus pikslit igas suunas.
+            self.x += random.randint(-self.kiirus, self.kiirus)
+            self.y += random.randint(-self.kiirus, self.kiirus)
+
+        # 3) Ei lase organismil ekraanist välja minna:
+        #    min(...) ei lase üle configx - 10, max(0, ...) ei lase alla nulli.
+        self.x = max(0, min(configx - 10, self.x))
+        self.y = max(0, min(configy - 10, self.y))
 
     def joonista(self, ekraan):
         # Ringi keskpunkt on (x + 5, y + 5) ja raadius 5,
@@ -69,7 +104,9 @@ lisa_toitu(30)
 for el in range(20):
     x = random.randint(0, configx - 10)
     y = random.randint(0, configy - 10)
-    organismid.append(Organism(x, y))
+    kiirus = random.randint(1, 5)  # igal organismil on alguses juhuslik kiirus 1-5
+    nägemisulatus = random.randint(30, 150)  # igal organismil on alguses juhuslik nägemisulatus 30-150
+    organismid.append(Organism(x, y, kiirus, nägemisulatus))
 
 while True:  # Game loop
     eventid = [event.type for event in pygame.event.get()]
@@ -82,7 +119,7 @@ while True:  # Game loop
 
     # iga organism teeb ühe sammu (kutsume välja tema enda meetodi samm)
     for organism in organismid:
-        organism.samm()
+        organism.samm(toit)
     lisa_toitu(1)
 
     # joonistame toidu ja organismid
