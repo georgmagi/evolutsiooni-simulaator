@@ -30,13 +30,14 @@ class Organism:
     Hiljem saab siia lisada teisi pärilikke omadusi (energia).
     """
 
-    def __init__(self, x, y, kiirus, nägemisulatus=50):
+    def __init__(self, x, y, kiirus, nägemisulatus, suund):
         # __init__ käivitub siis, kui loome uue organismi: Organism(x, y, kiirus)
         # self tähendab "see konkreetne organism"; self.x on just selle organismi x
         self.x = x
         self.y = y
         self.kiirus = kiirus
         self.nägemisulatus = nägemisulatus
+        self.suund = suund 
     
     def samm(self, toit):
         # 1) Otsime lähima toidu, mida organism näeb.
@@ -60,15 +61,18 @@ class Organism:
                 # (Muidu astuksime üle ja hakkaksime edasi-tagasi võnkuma.)
                 self.x = toit_x
                 self.y = toit_y
+                toit.remove(lähim_toit)
             else:
-                # x1 / kaugus ja y1 / kaugus on suund pikkusega 1;
+                # x1 / kaugus ja y1 / kaugus on suund pikkusega 1
                 # korrutame kiirusega, et samm oleks täpselt self.kiirus pikslit pikk.
                 self.x += x1 / lähim_kaugus * self.kiirus
                 self.y += y1 / lähim_kaugus * self.kiirus
         else:
             # 2b) Ei näinud midagi: juhuslik samm, kuni self.kiirus pikslit igas suunas.
-            self.x += random.randint(-self.kiirus, self.kiirus)
-            self.y += random.randint(-self.kiirus, self.kiirus)
+            self.x += self.kiirus * math.cos(self.suund)
+            self.y += self.kiirus * math.sin(self.suund)
+            
+            self.suund += random.uniform(-math.pi / 8, math.pi / 8) # random suuna muutus, et uitamine poleks liiga jittery
 
         # 3) Ei lase organismil ekraanist välja minna:
         #    min(...) ei lase üle configx - 10, max(0, ...) ei lase alla nulli.
@@ -106,7 +110,8 @@ for el in range(20):
     y = random.randint(0, configy - 10)
     kiirus = random.randint(1, 5)  # igal organismil on alguses juhuslik kiirus 1-5
     nägemisulatus = random.randint(30, 150)  # igal organismil on alguses juhuslik nägemisulatus 30-150
-    organismid.append(Organism(x, y, kiirus, nägemisulatus))
+    suund = random.uniform(0, 2 * math.pi)  # igal organismil on alguses juhuslik suund 0-2π
+    organismid.append(Organism(x, y, kiirus, nägemisulatus, suund))
 
 while True:  # Game loop
     eventid = [event.type for event in pygame.event.get()]
