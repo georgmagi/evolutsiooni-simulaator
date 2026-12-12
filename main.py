@@ -68,14 +68,19 @@ class Organism:
                 self.x += x1 / lähim_kaugus * self.kiirus
                 self.y += y1 / lähim_kaugus * self.kiirus
         else:
-            # 2b) Ei näinud midagi: juhuslik samm, kuni self.kiirus pikslit igas suunas.
+            # 2b) Ei näinud midagi: ekleme ringi. Astume self.kiirus pikslit suunas self.suund
+            #     ja pöörame suunda veidi juhuslikult, nii et liikumine on sujuv.
             self.x += self.kiirus * math.cos(self.suund)
             self.y += self.kiirus * math.sin(self.suund)
             
             self.suund += random.uniform(-math.pi / 8, math.pi / 8) # random suuna muutus, et uitamine poleks liiga jittery
 
-        # 3) Ei lase organismil ekraanist välja minna:
-        #    min(...) ei lase üle configx - 10, max(0, ...) ei lase alla nulli.
+        # 3) Seinad: kõigepealt peegeldame suuna, siis surume organismi ekraani sisse tagasi.
+        #min(...) ei lase üle configx - 10, max(0, ...) ei lase alla nulli.
+        if self.x > configx - 10 or self.x < 0:
+            self.suund = math.pi - self.suund    #vasak/parem sein: x-liikumine muutub vastupidiseks
+        if self.y > configy - 10 or self.y < 0:
+            self.suund = -self.suund             # ülemine/alumine sein: y-liikumine muutub vastupidiseks
         self.x = max(0, min(configx - 10, self.x))
         self.y = max(0, min(configy - 10, self.y))
 
