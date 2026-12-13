@@ -30,7 +30,7 @@ class Organism:
     Hiljem saab siia lisada teisi pärilikke omadusi (energia).
     """
 
-    def __init__(self, x, y, kiirus, nägemisulatus, suund):
+    def __init__(self, x, y, kiirus, nägemisulatus, suund, energia):
         # __init__ käivitub siis, kui loome uue organismi: Organism(x, y, kiirus)
         # self tähendab "see konkreetne organism"; self.x on just selle organismi x
         self.x = x
@@ -38,6 +38,7 @@ class Organism:
         self.kiirus = kiirus
         self.nägemisulatus = nägemisulatus
         self.suund = suund 
+        self.energia = energia
     
     def samm(self, toit):
         # 1) Otsime lähima toidu, mida organism näeb.
@@ -62,6 +63,7 @@ class Organism:
                 self.x = toit_x
                 self.y = toit_y
                 toit.remove(lähim_toit)
+                self.energia += 10
             else:
                 # x1 / kaugus ja y1 / kaugus on suund pikkusega 1
                 # korrutame kiirusega, et samm oleks täpselt self.kiirus pikslit pikk.
@@ -73,7 +75,7 @@ class Organism:
             self.x += self.kiirus * math.cos(self.suund)
             self.y += self.kiirus * math.sin(self.suund)
             
-            self.suund += random.uniform(-math.pi / 8, math.pi / 8) # random suuna muutus, et uitamine poleks liiga jittery
+            self.suund += random.uniform(-math.pi / 8, math.pi / 8) # suuna muutus piiritletud nurgana, et uitamine poleks liiga jittery
 
         # 3) Seinad: kõigepealt peegeldame suuna, siis surume organismi ekraani sisse tagasi.
         #min(...) ei lase üle configx - 10, max(0, ...) ei lase alla nulli.
@@ -83,6 +85,8 @@ class Organism:
             self.suund = -self.suund             # ülemine/alumine sein: y-liikumine muutub vastupidiseks
         self.x = max(0, min(configx - 10, self.x))
         self.y = max(0, min(configy - 10, self.y))
+
+        self.energia -= self.kiirus/100 + self.nägemisulatus/200
 
     def joonista(self, ekraan):
         # Ringi keskpunkt on (x + 5, y + 5) ja raadius 5,
@@ -94,8 +98,8 @@ class Organism:
 # Toit on lihtsalt ennik (x, y): tal pole omadusi ega käitumist, seega klassi pole vaja.
 def lisa_toitu(kogus):
     for el in range(kogus):
-        x = random.randint(0, configx - 5)
-        y = random.randint(0, configy - 5)
+        x = random.randint(0, configx - 10)
+        y = random.randint(0, configy - 10)
         toit.append((x, y))
 
 
@@ -116,7 +120,8 @@ for el in range(20):
     kiirus = random.randint(1, 5)  # igal organismil on alguses juhuslik kiirus 1-5
     nägemisulatus = random.randint(30, 150)  # igal organismil on alguses juhuslik nägemisulatus 30-150
     suund = random.uniform(0, 2 * math.pi)  # igal organismil on alguses juhuslik suund 0-2π
-    organismid.append(Organism(x, y, kiirus, nägemisulatus, suund))
+    energia = random.randint(90, 100)
+    organismid.append(Organism(x, y, kiirus, nägemisulatus, suund, energia))
 
 while True:  # Game loop
     eventid = [event.type for event in pygame.event.get()]
@@ -128,8 +133,13 @@ while True:  # Game loop
     ekraan.fill("white")
 
     # iga organism teeb ühe sammu (kutsume välja tema enda meetodi samm)
+    elus_organismid = []
     for organism in organismid:
         organism.samm(toit)
+
+        if organism.energia > 0:
+            elus_organismid.append(organism)
+    organismid = elus_organismid.copy()
     lisa_toitu(1)
 
     # joonistame toidu ja organismid
