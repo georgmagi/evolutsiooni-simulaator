@@ -19,26 +19,23 @@ import random
 # config: akna laius ja kõrgus pikslites
 configx, configy = 1000, 1000
 
+KIIRUS_PUNKTI_KOHTA = 0.1 
+NÄGEMINE_PUNKTI_KOHTA = 2.0
+ENERGIA_KULU_SAMMU_KOHTA = 0.3
+
 
 class Organism:
-    """Üks olend simulatsioonis.
 
-    Organismil on asukoht (x, y), kiirus ja nägemisulatus. (x, y) on organismi ümbritseva
-    10x10 ruudu vasak ülanurk; organismi ring joonistatakse selle ruudu sisse.
-    Kiirus on suurim pikslite arv, mille võrra organism ühe sammuga liigub.
-    Nägemisulatus on kaugus pikslites, kust organism toitu märkab.
-    Hiljem saab siia lisada teisi pärilikke omadusi (energia).
-    """
-
-    def __init__(self, x, y, kiirus, nägemisulatus, suund, energia):
-        # __init__ käivitub siis, kui loome uue organismi: Organism(x, y, kiirus)
-        # self tähendab "see konkreetne organism"; self.x on just selle organismi x
+    def __init__(self, x, y, jaotus, suund, energia): # konstruktor
         self.x = x
         self.y = y
-        self.kiirus = kiirus
-        self.nägemisulatus = nägemisulatus
+        self.jaotus = jaotus
+        self.evolutsiooni_punktid = random.gauss(100, 10) # normaaljaotus - õnnefaktor
+        self.kiirus = jaotus * self.evolutsiooni_punktid * KIIRUS_PUNKTI_KOHTA
+        self.nägemisulatus = (1 - jaotus) * self.evolutsiooni_punktid * NÄGEMINE_PUNKTI_KOHTA
         self.suund = suund 
         self.energia = energia
+        
     
     def samm(self, toit):
         # 1) Otsime lähima toidu, mida organism näeb.
@@ -86,7 +83,7 @@ class Organism:
         self.x = max(0, min(configx - 10, self.x))
         self.y = max(0, min(configy - 10, self.y))
 
-        self.energia -= self.kiirus/100 + self.nägemisulatus/200
+        self.energia -= ENERGIA_KULU_SAMMU_KOHTA
 
     def joonista(self, ekraan):
         # Ringi keskpunkt on (x + 5, y + 5) ja raadius 5,
@@ -117,11 +114,10 @@ lisa_toitu(30)
 for el in range(20):
     x = random.randint(0, configx - 10)
     y = random.randint(0, configy - 10)
-    kiirus = random.randint(1, 5)  # igal organismil on alguses juhuslik kiirus 1-5
-    nägemisulatus = random.randint(30, 150)  # igal organismil on alguses juhuslik nägemisulatus 30-150
+    jaotus = random.uniform(0.2, 0.8) # esmane kiiruse ja nägemise jaotus suvaliselt
     suund = random.uniform(0, 2 * math.pi)  # igal organismil on alguses juhuslik suund 0-2π
     energia = random.randint(90, 100)
-    organismid.append(Organism(x, y, kiirus, nägemisulatus, suund, energia))
+    organismid.append(Organism(x, y, jaotus, suund, energia))
 
 while True:  # Game loop
     eventid = [event.type for event in pygame.event.get()]
