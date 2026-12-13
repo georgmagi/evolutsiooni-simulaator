@@ -12,12 +12,31 @@ Nii saab uurida, kuidas erinevates tingimustes osutuvad erinevad omadused kasuli
 Praeguses alfaversioonis on olemas graafiline maailm, juhuslikult liikuvad organismid ja toidu genereerimine.
 Toidu otsimise mehaanika, söömine ning evolutsiooniloogika on edasised arendused.
 """
+import ctypes
 import math
 import pygame
 import random
+import sys
 
-# config: akna laius ja kõrgus pikslites
-configx, configy = 1000, 1000
+# Simulatsioon toimub alati 1920x1080 "maailmaühikutes", ükskõik mis monitoril.
+# Joonistamisel korrutame kõik koordinaadid ja suurused skaalaga, nii et pilt
+# on igal monitoril terav (4K-l 2x suurem, 1080p-l 1x) ja simulatsioon ise identne.
+LAIUS, KÕRGUS = 1920, 1080
+PANEELI_LAIUS = 400                      # parempoolse infopaneeli laius
+configx = LAIUS - PANEELI_LAIUS  # maailma laius
+configy = KÕRGUS                 # maailma kõrgus
+MAAILMA_ALGUS = PANEELI_LAIUS    # paneel on vasakul, maailm algab ekraanil paneeli järel
+
+# Windows skaleerib 4K ekraanidel programme (nt 150%) ja annab pygame'ile väiksema
+# eraldusvõime, mida ise udusena suurendab. See rida ütleb Windowsile, et joonistame
+# ise päris pikslites.
+if sys.platform == "win32":
+    ctypes.windll.user32.SetProcessDPIAware()
+
+pygame.init()
+ekraan = pygame.display.set_mode((0, 0), pygame.FULLSCREEN)  # igal monitoril fullscreen
+pygame.display.set_caption("evolutsioon")
+skaala = ekraan.get_height() / KÕRGUS  # mitu ekraanipikslit on üks maailmaühik
 
 KIIRUS_PUNKTI_KOHTA = 0.1 
 NÄGEMINE_PUNKTI_KOHTA = 2.0
@@ -86,10 +105,10 @@ class Organism:
 
         self.energia -= ENERGIA_KULU_SAMMU_KOHTA
 
-    def joonista(self, ekraan):
-        # Ringi keskpunkt on (x + 5, y + 5) ja raadius 5,
-        # seega ring täidab ruudu x..x+10, y..y+10
-        pygame.draw.circle(ekraan, "blue", (self.x + 5, self.y + 5), 5)
+    def joonista(self, pind):
+        # Ringi keskpunkt on (x + 5, y + 5) ja raadius 5 maailmaühikut,
+        # seega ring täidab ruudu x..x+10, y..y+10. Ekraanil korrutame skaalaga.
+        pygame.draw.circle(pind, "blue", ((MAAILMA_ALGUS + self.x + 5) * skaala, (self.y + 5) * skaala), 5 * skaala)
 
     def paljune(self):
         self.energia /= 2 # paljuneja annab pool oma energiat ära
@@ -109,11 +128,7 @@ def lisa_toitu(kogus):
         x = random.randint(0, configx - 10)
         y = random.randint(0, configy - 10)
         toit.append((x, y))
-    
-# algatame pygame akna
-pygame.init()
-ekraan = pygame.display.set_mode((configx, configy))
-pygame.display.set_caption("evo2")
+
 
 toit = []
 organismid = []  # järjend Organism-objektidest
@@ -130,13 +145,14 @@ for el in range(20):
     organismid.append(Organism(x, y, suund, energia, geenid))
 
 while True:  # Game loop
-    eventid = [event.type for event in pygame.event.get()]
-
-    # programmis väljumistingimus ehk exit condition
-    if pygame.QUIT in eventid:
+    eventid = pygame.event.get()
+    
+    # väljumine: akna sulgemine või ESC-klahv
+    if any(e.type == pygame.QUIT or (e.type == pygame.KEYDOWN and e.key == pygame.K_ESCAPE) for e in eventid):
         break
 
     ekraan.fill("white")
+    pygame.draw.rect(ekraan, (235, 235, 235), (0, 0, PANEELI_LAIUS * skaala, KÕRGUS * skaala))  # paneeli taust vasakul
 
     # iga organism teeb ühe sammu (kutsume välja tema enda meetodi samm)
     elus_organismid = []
@@ -154,7 +170,7 @@ while True:  # Game loop
 
     # joonistame toidu ja organismid
     for x, y in toit:
-        pygame.draw.rect(ekraan, "green", (x, y, 5, 5))  # x, y on koordinaadid ja 5, 5 on dimensioon
+        pygame.draw.rect(ekraan, "green", ((MAAILMA_ALGUS + x) * skaala, y * skaala, 5 * skaala, 5 * skaala))  # 5x5 ruut, nihutatud paneeli võrra ja skaleeritud
     for organism in organismid:
         organism.joonista(ekraan)
 
