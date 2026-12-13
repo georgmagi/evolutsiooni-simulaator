@@ -26,13 +26,14 @@ ENERGIA_KULU_SAMMU_KOHTA = 0.3
 
 class Organism:
 
-    def __init__(self, x, y, jaotus, suund, energia): # konstruktor
+    def __init__(self, x, y, suund, energia, geenid): # konstruktor
         self.x = x
         self.y = y
-        self.jaotus = jaotus
+        self.geenid = geenid
+        summa = sum(geenid.values())
         self.evolutsiooni_punktid = random.gauss(100, 10) # normaaljaotus - õnnefaktor
-        self.kiirus = jaotus * self.evolutsiooni_punktid * KIIRUS_PUNKTI_KOHTA
-        self.nägemisulatus = (1 - jaotus) * self.evolutsiooni_punktid * NÄGEMINE_PUNKTI_KOHTA
+        self.kiirus = geenid["kiirus"] / summa * self.evolutsiooni_punktid * KIIRUS_PUNKTI_KOHTA
+        self.nägemisulatus = geenid["nägemisulatus"] / summa * self.evolutsiooni_punktid * NÄGEMINE_PUNKTI_KOHTA
         self.suund = suund 
         self.energia = energia
         
@@ -100,6 +101,7 @@ def lisa_toitu(kogus):
         toit.append((x, y))
 
 
+
 # algatame pygame akna
 pygame.init()
 ekraan = pygame.display.set_mode((configx, configy))
@@ -114,10 +116,10 @@ lisa_toitu(30)
 for el in range(20):
     x = random.randint(0, configx - 10)
     y = random.randint(0, configy - 10)
-    jaotus = random.uniform(0.2, 0.8) # esmane kiiruse ja nägemise jaotus suvaliselt
     suund = random.uniform(0, 2 * math.pi)  # igal organismil on alguses juhuslik suund 0-2π
     energia = random.randint(90, 100)
-    organismid.append(Organism(x, y, jaotus, suund, energia))
+    geenid = {"kiirus": random.uniform(0.2, 0.8), "nägemisulatus": random.uniform(0.2, 0.8)} #loosime igale organismile algsed geenid.
+    organismid.append(Organism(x, y, suund, energia, geenid))
 
 while True:  # Game loop
     eventid = [event.type for event in pygame.event.get()]
@@ -135,6 +137,10 @@ while True:  # Game loop
 
         if organism.energia > 0:
             elus_organismid.append(organism)
+
+        #if organism.energia > 120:
+            #elus_organismid.append(Organism(organism.x, organism.y, max(0, min(1, organism.jaotus ) , suund + random.uniform(-math.pi/2, math.pi/2), organism.energia/2)))
+            #organism.energia /= 2
     organismid = elus_organismid.copy()
     lisa_toitu(1)
 
