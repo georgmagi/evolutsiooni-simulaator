@@ -91,6 +91,16 @@ class Organism:
         # seega ring täidab ruudu x..x+10, y..y+10
         pygame.draw.circle(ekraan, "blue", (self.x + 5, self.y + 5), 5)
 
+    def paljune(self):
+        self.energia /= 2 # paljuneja annab pool oma energiat ära
+        järglase_geenid = {}
+        for nimi, kaal in self.geenid.items():
+            uus_kaal = kaal * math.exp(random.gauss(0, 0.1)) # e^x tagastab alati positiivse väärtuse ja korrutades pole kaalude triivimine probleem
+            järglase_geenid[nimi] = (uus_kaal)
+        järglase_suund = self.suund + random.uniform(-math.pi/2, math.pi/2)
+        järglase_energia = self.energia
+        return Organism(self.x, self.y, järglase_suund, järglase_energia, järglase_geenid)
+
 
 # funktsioon millega saab lisada väljale soovitud koguse toitu suvalistele koordinaatidele.
 # Toit on lihtsalt ennik (x, y): tal pole omadusi ega käitumist, seega klassi pole vaja.
@@ -99,9 +109,7 @@ def lisa_toitu(kogus):
         x = random.randint(0, configx - 10)
         y = random.randint(0, configy - 10)
         toit.append((x, y))
-
-
-
+    
 # algatame pygame akna
 pygame.init()
 ekraan = pygame.display.set_mode((configx, configy))
@@ -138,9 +146,9 @@ while True:  # Game loop
         if organism.energia > 0:
             elus_organismid.append(organism)
 
-        #if organism.energia > 120:
-            #elus_organismid.append(Organism(organism.x, organism.y, max(0, min(1, organism.jaotus ) , suund + random.uniform(-math.pi/2, math.pi/2), organism.energia/2)))
-            #organism.energia /= 2
+        if organism.energia > 120:
+            elus_organismid.append(organism.paljune())
+
     organismid = elus_organismid.copy()
     lisa_toitu(1)
 
