@@ -27,16 +27,11 @@ configx = LAIUS - PANEELI_LAIUS  # maailma laius
 configy = KÕRGUS                 # maailma kõrgus
 MAAILMA_ALGUS = PANEELI_LAIUS    # paneel on vasakul, maailm algab ekraanil paneeli järel
 
-# Windows skaleerib 4K ekraanidel programme (nt 150%) ja annab pygame'ile väiksema
-# eraldusvõime, mida ise udusena suurendab. See rida ütleb Windowsile, et joonistame
-# ise päris pikslites.
-if sys.platform == "win32":
-    ctypes.windll.user32.SetProcessDPIAware()
-
 pygame.init()
 ekraan = pygame.display.set_mode((0, 0), pygame.FULLSCREEN)  # igal monitoril fullscreen
 pygame.display.set_caption("evolutsioon")
 skaala = ekraan.get_height() / KÕRGUS  # mitu ekraanipikslit on üks maailmaühik
+font = pygame.font.SysFont(None, int(24 * skaala))  # font.render teeb tekstist pildi ja blit kleebib selle ekraanile, none on vaikimisi font
 
 KIIRUS_PUNKTI_KOHTA = 0.1 
 NÄGEMINE_PUNKTI_KOHTA = 2.0
@@ -103,19 +98,20 @@ class Organism:
         self.x = max(0, min(configx - 10, self.x))
         self.y = max(0, min(configy - 10, self.y))
 
-        self.energia -= ENERGIA_KULU_SAMMU_KOHTA
+        self.energia -= ENERGIA_KULU_SAMMU_KOHTA 
 
     def joonista(self, pind):
         # Ringi keskpunkt on (x + 5, y + 5) ja raadius 5 maailmaühikut,
         # seega ring täidab ruudu x..x+10, y..y+10. Ekraanil korrutame skaalaga.
         pygame.draw.circle(pind, "blue", ((MAAILMA_ALGUS + self.x + 5) * skaala, (self.y + 5) * skaala), 5 * skaala)
 
+
     def paljune(self):
         self.energia /= 2 # paljuneja annab pool oma energiat ära
         järglase_geenid = {}
         for nimi, kaal in self.geenid.items():
-            uus_kaal = kaal * math.exp(random.gauss(0, 0.1)) # e^x tagastab alati positiivse väärtuse ja korrutades pole kaalude triivimine probleem
-            järglase_geenid[nimi] = (uus_kaal)
+            uus_kaal = kaal * math.exp(random.gauss(0, 0.1)) # e^x tagastab alati positiivse väärtuse ja korrutades pole kaalude triivimine probleem, normaaljaotus on keskendunud 0 ümber, nii et enamasti on muutus väike
+            järglase_geenid[nimi] = uus_kaal
         järglase_suund = self.suund + random.uniform(-math.pi/2, math.pi/2)
         järglase_energia = self.energia
         return Organism(self.x, self.y, järglase_suund, järglase_energia, järglase_geenid)
@@ -124,17 +120,66 @@ class Organism:
 # funktsioon millega saab lisada väljale soovitud koguse toitu suvalistele koordinaatidele.
 # Toit on lihtsalt ennik (x, y): tal pole omadusi ega käitumist, seega klassi pole vaja.
 def lisa_toitu(kogus):
-    for el in range(kogus):
+    for _ in range(kogus):
         x = random.randint(0, configx - 10)
         y = random.randint(0, configy - 10)
         toit.append((x, y))
 
-
 toit = []
-organismid = []  # järjend Organism-objektidest
+organismid = [] # organismide objektide järjend
 
-# genereerime algse toidu
-lisa_toitu(30)
+ajalugu = []
+kaader = 0
+
+def mõõda(kaader, organismid):
+    populatsioon = len(organismid)
+    osakaalud = {}
+    for organism in organismid:
+        kaalude_summa = sum(organism.geenid.values())
+
+        for nimi, kaal in organism.geenid.items():
+            osakaalud[nimi] = osakaalud.get(nimi, 0) + kaal / kaalude_summa
+    for nimi in osakaalud:
+        osakaalud[nimi] /= populatsioon # kõikide organismide kaalude keskmine
+
+    return {"kaader": kaader, "populatsioon": populatsioon, "osakaalud": osakaalud}
+
+ÄÄR = 20  # tühi ruum paneeli servas
+
+def joonista_joon(pind, väärtused, max_väärtus, ülemine, kõrgus, värv):
+    if len(väärtused) < 2:  # joone jaoks on vaja vähemalt 2 punkti
+        return
+    laius = PANEELI_LAIUS - 2 * ÄÄR
+    punktid = []
+    for i, väärtus in enumerate(väärtused):
+        x = ÄÄR + i / (len(väärtused) - 1) * laius           # kogu ajalugu mahub paneeli laiusesse
+        y = ülemine + kõrgus - väärtus / max_väärtus * kõrgus  # suurem väärtus = kõrgemal
+        punktid.append((x * skaala, y * skaala))
+    pygame.draw.lines(pind, värv, False, punktid, max(1, int(2 * skaala))) #joon paksus vähemalt 1 piksel, skaleeritud
+
+def joonista_graafikud(pind, ajalugu):
+    populatsioonid = [mõõt["populatsioon"] for mõõt in ajalugu]
+    suurim = max(populatsioonid, default=1) or 1
+    kirjuta(pind, f"populatsioon: {populatsioonid[-1] if populatsioonid else 0}", ÄÄR, 15)
+    joonista_joon(pind, populatsioonid, suurim, 40, 300, "blue")
+
+    nimed = []
+    for mõõt in ajalugu:
+        for nimi in mõõt["osakaalud"]:
+            if nimi not in nimed:
+                nimed.append(nimi)
+
+    kirjuta(pind, "geenide keskmine osakaal", ÄÄR, 375)
+    for i, nimi in enumerate(nimed):
+        värv = GRAAFIKU_VÄRVID[i % len(GRAAFIKU_VÄRVID)]
+        väärtused = [mõõt["osakaalud"].get(nimi, 0) for mõõt in ajalugu]
+        joonista_joon(pind, väärtused, 1, 400, 150, värv)
+        kirjuta(pind, f"{nimi}: {väärtused[-1]:.2f}", ÄÄR, 400 + i * 25, värv)  # legend graafiku all
+
+def kirjuta(pind, tekst, x, y, värv="black"):
+    pilt = font.render(tekst, True, värv)  # True = siledad servad
+    pind.blit(pilt, (x * skaala, y * skaala))
+
 # genereerime 20 organismi juhuslikesse kohtadesse
 for el in range(20):
     x = random.randint(0, configx - 10)
@@ -144,15 +189,27 @@ for el in range(20):
     geenid = {"kiirus": random.uniform(0.2, 0.8), "nägemisulatus": random.uniform(0.2, 0.8)} #loosime igale organismile algsed geenid.
     organismid.append(Organism(x, y, suund, energia, geenid))
 
+
+GRAAFIKU_VÄRVID = ["red", "orange", "purple", "brown", "black"]
+
+# genereerime algse toidu
+lisa_toitu(30)
+
+pause = False
+
 while True:  # Game loop
     eventid = pygame.event.get()
     
     # väljumine: akna sulgemine või ESC-klahv
     if any(e.type == pygame.QUIT or (e.type == pygame.KEYDOWN and e.key == pygame.K_ESCAPE) for e in eventid):
         break
+    for e in eventid:
+        if e.type == pygame.KEYDOWN and e.key == pygame.K_SPACE:
+            pause = not pause
 
     ekraan.fill("white")
     pygame.draw.rect(ekraan, (235, 235, 235), (0, 0, PANEELI_LAIUS * skaala, KÕRGUS * skaala))  # paneeli taust vasakul
+    joonista_graafikud(ekraan, ajalugu)
 
     # iga organism teeb ühe sammu (kutsume välja tema enda meetodi samm)
     elus_organismid = []
@@ -160,12 +217,13 @@ while True:  # Game loop
         organism.samm(toit)
 
         if organism.energia > 0:
-            elus_organismid.append(organism)
+            elus_organismid.append(organism) # siin on parem lugeda elus organisme, kes jatkavad eksisteerimist kui otsida neid kes lakkavad
 
         if organism.energia > 120:
-            elus_organismid.append(organism.paljune())
+            elus_organismid.append(organism.paljune()) # kui organismi energia kasvad üle 120 siis ta paljuneb
 
-    organismid = elus_organismid.copy()
+    organismid = elus_organismid.copy() # kõik kelle energi oli suurem kui 0 salvestatakse abijärjendist nö main järjendisse
+
     lisa_toitu(1)
 
     # joonistame toidu ja organismid
@@ -174,8 +232,13 @@ while True:  # Game loop
     for organism in organismid:
         organism.joonista(ekraan)
 
+    if kaader % 10 == 0: # igas kümnes kaader mõõdame seisu ja salvestame selle ajalukkku
+        ajalugu.append(mõõda(kaader, organismid))
+
     # uuendame kaadrit
-    pygame.display.update()
-    pygame.time.wait(100)
+    pygame.display.update() # uuendame kaadrit
+    pygame.time.wait(1) # 10 kaadrit sekundis
+
+    kaader += 1
 
 pygame.quit()
