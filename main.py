@@ -58,7 +58,7 @@ VÕRDLUSKIIRUS = 5       # keskmine algkiirus; sellise kiirusega organismi kulu 
 
 organismid = [] # organismide objektide järjend
 toit = []
-toidu_kogus = {"nälg": (4, 1), "balanss": (2, 1), "küllus": (1, 3)}  # (mitme kaadri tagant, mitu toitu)
+toidu_kogus = {"nälg": (5, 1), "balanss": (2, 1), "küllus": (1, 3)}  # (mitme kaadri tagant, mitu toitu)
 toidu_säte = toidu_kogus["balanss"]
 ajalugu = []
 kaader = 0
@@ -84,6 +84,10 @@ class Organism:
         lähim_toit = None
         lähim_kaugus = self.nägemisulatus  # kaugemal olevaid toite ei näe
         for toit_x, toit_y in toit:
+            # eelkontroll: kui toit on juba x või y suunas kaugemal kui nägemisulatus,
+            # ei saa see nähtav olla, seega ei raiska resursse põhjuseta.
+            if abs(toit_x - self.x) > lähim_kaugus or abs(toit_y - self.y) > lähim_kaugus:
+                continue
             # kaugus organismist toiduni (Pythagorase teoreem: sqrt(x² + y²))
             kaugus = math.hypot(toit_x - self.x, toit_y - self.y)
             if kaugus <= lähim_kaugus:
@@ -278,7 +282,7 @@ while True:  # Game loop
 
         # uuendame kaadrit
         kaader += 1
-        
+
     pygame.display.update() # uuendame kaadrit
     pygame.time.wait(10) # 100 kaadrit sekundis
 
