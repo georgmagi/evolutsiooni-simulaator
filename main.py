@@ -1,16 +1,33 @@
 """
 Evolutsiooni simulaator
-alfa versioona
 Autorid: Georg Mathias Mägi, Siim Kängsepp
 
 Kasutasime tehisaru abi idee kohandamisel ja programmeerimis võtete ideede korral.
 
-Meie projekt on 2D evolutsioonisimulaator, kus organismid liiguvad, otsivad toitu ja konkureerivad ellujäämise nimel.
-Eesmärk on anda organismidele erinevad pärilikud omadused, näiteks kiirus ja nägemisulatus, mis mõjutavad nende käitumist ja energiakulu.
-Organismid saavad paljuneda ning järglased pärivad vanemate omadusi väikeste juhuslike muutustega ehk mutatsioonidega.
-Nii saab uurida, kuidas erinevates tingimustes osutuvad erinevad omadused kasulikuks. Äkki on kõige olulisem hoopis kohanemisvõime?
-Praeguses alfaversioonis on olemas graafiline maailm, juhuslikult liikuvad organismid ja toidu genereerimine.
-Toidu otsimise mehaanika, söömine ning evolutsiooniloogika on edasised arendused.
+2D evolutsioonisimulaator, kus organismid otsivad toitu, kulutavad energiat, paljunevad ja muteeruvad.
+Eesmärk on näha, kuidas looduslik valik kohandab populatsiooni keskkonnatingimustele.
+
+Kuidas see töötab:
+- Igal organismil on kaks geeni: kiirus ja nägemisulatus. Geenid on kaalud, mis normaliseeritakse,
+nii et need jagavad organismi "evolutsioonipunkte" (normaaljaotusest, keskmine 100) omavahel.
+Seega ei saa olla korraga väga kiire ja väga kaugele nägev - tuleb teha kompromiss.
+- Organism liigub lähima nähtava toidu poole, muidu eksleb sujuvalt ringi.
+- Iga samm kulutab energiat: osa kulust on kõigile sama, ülejäänu kasvab kiiruse ruuduga.
+Toit annab energiat juurde, energia otsa lõppemisel organism sureb.
+- Kui energia ületab 120, organism paljuneb, annab poole energiast järglasele. 
+Geenid muteeruvad veidi normaaljaotus (keskmine 0, standardhälve 0.1).
+
+Juhtimine:
+  1 / 2 / 3  - toidu tase: nälg / balanss / küllus
+  tühik      - paus
+  ESC        - välju
+
+Vasakul paneelil on populatsiooni suurus ja geenide keskmise osakaalu graafik ajas.
+
+Mida näha võib: külluse ajal muutub kasulikumaks kiirus (kes enne kohale jõuab, see sööb),
+nälja ajal nägemisulatus (toitu on hõredalt ja kiire liikumine on energia raiskamine).
+Need tulemused kontrollisime mitme juhusliku seemnega, et tegu poleks juhusliku triiviga.
+Populatsiooni suurus sõltub peamiselt toidu hulgast ja energiakulust.
 """
 import ctypes
 import math
@@ -33,9 +50,18 @@ pygame.display.set_caption("evolutsioon")
 skaala = ekraan.get_height() / KÕRGUS  # mitu ekraanipikslit on üks maailmaühik
 font = pygame.font.SysFont(None, int(24 * skaala))  # font.render teeb tekstist pildi ja blit kleebib selle ekraanile, none on vaikimisi font
 
-KIIRUS_PUNKTI_KOHTA = 0.1 
-NÄGEMINE_PUNKTI_KOHTA = 2.0
-ENERGIA_KULU_SAMMU_KOHTA = 0.3
+KIIRUS_PUNKTI_KOHTA = 0.1
+NÄGEMINE_PUNKTI_KOHTA = 3.0
+ENERGIA_KULU_SAMMU_KOHTA = 0.2
+BAAS = 0.3              # osa kulust, mis on kõigile sama
+VÕRDLUSKIIRUS = 5       # keskmine algkiirus; sellise kiirusega organismi kulu = ENERGIA_KULU_SAMMU_KOHTA
+
+organismid = [] # organismide objektide järjend
+toit = []
+toidu_kogus = {"nälg": (4, 1), "balanss": (2, 1), "küllus": (1, 3)}  # (mitme kaadri tagant, mitu toitu)
+toidu_säte = toidu_kogus["balanss"]
+ajalugu = []
+kaader = 0
 
 
 class Organism:
@@ -82,7 +108,7 @@ class Organism:
                 self.x += x1 / lähim_kaugus * self.kiirus
                 self.y += y1 / lähim_kaugus * self.kiirus
         else:
-            # 2b) Ei näinud midagi: ekleme ringi. Astume self.kiirus pikslit suunas self.suund
+            # 2b) Ei näinud midagi, eksleme ringi. Astume self.kiirus pikslit suunas self.suund
             #     ja pöörame suunda veidi juhuslikult, nii et liikumine on sujuv.
             self.x += self.kiirus * math.cos(self.suund)
             self.y += self.kiirus * math.sin(self.suund)
@@ -98,7 +124,7 @@ class Organism:
         self.x = max(0, min(configx - 10, self.x))
         self.y = max(0, min(configy - 10, self.y))
 
-        self.energia -= ENERGIA_KULU_SAMMU_KOHTA 
+        self.energia -= ENERGIA_KULU_SAMMU_KOHTA * (BAAS + (1 - BAAS) * (self.kiirus / VÕRDLUSKIIRUS) ** 2)  # kiirem liikumine kulutab rohkem energiat (kiirus²) 
 
     def joonista(self, pind):
         # Ringi keskpunkt on (x + 5, y + 5) ja raadius 5 maailmaühikut,
@@ -125,11 +151,6 @@ def lisa_toitu(kogus):
         y = random.randint(0, configy - 10)
         toit.append((x, y))
 
-toit = []
-organismid = [] # organismide objektide järjend
-
-ajalugu = []
-kaader = 0
 
 def mõõda(kaader, organismid):
     populatsioon = len(organismid)
@@ -157,6 +178,12 @@ def joonista_joon(pind, väärtused, max_väärtus, ülemine, kõrgus, värv):
         punktid.append((x * skaala, y * skaala))
     pygame.draw.lines(pind, värv, False, punktid, max(1, int(2 * skaala))) #joon paksus vähemalt 1 piksel, skaleeritud
 
+def kirjuta(pind, tekst, x, y, värv="black"):
+    pilt = font.render(tekst, True, värv)  # True = siledad servad
+    pind.blit(pilt, (x * skaala, y * skaala))
+
+GRAAFIKU_VÄRVID = ["red", "orange", "purple", "brown", "black"]
+
 def joonista_graafikud(pind, ajalugu):
     populatsioonid = [mõõt["populatsioon"] for mõõt in ajalugu]
     suurim = max(populatsioonid, default=1) or 1
@@ -176,10 +203,6 @@ def joonista_graafikud(pind, ajalugu):
         joonista_joon(pind, väärtused, 1, 400, 150, värv)
         kirjuta(pind, f"{nimi}: {väärtused[-1]:.2f}", ÄÄR, 400 + i * 25, värv)  # legend graafiku all
 
-def kirjuta(pind, tekst, x, y, värv="black"):
-    pilt = font.render(tekst, True, värv)  # True = siledad servad
-    pind.blit(pilt, (x * skaala, y * skaala))
-
 # genereerime 20 organismi juhuslikesse kohtadesse
 for el in range(20):
     x = random.randint(0, configx - 10)
@@ -189,9 +212,6 @@ for el in range(20):
     geenid = {"kiirus": random.uniform(0.2, 0.8), "nägemisulatus": random.uniform(0.2, 0.8)} #loosime igale organismile algsed geenid.
     organismid.append(Organism(x, y, suund, energia, geenid))
 
-
-GRAAFIKU_VÄRVID = ["red", "orange", "purple", "brown", "black"]
-
 # genereerime algse toidu
 lisa_toitu(30)
 
@@ -200,16 +220,38 @@ pause = False
 while True:  # Game loop
     eventid = pygame.event.get()
     
-    # väljumine: akna sulgemine või ESC-klahv
-    if any(e.type == pygame.QUIT or (e.type == pygame.KEYDOWN and e.key == pygame.K_ESCAPE) for e in eventid):
-        break
+    # sündmuste läbikäimine: väljumine, paus jne
+    jookseb = True
     for e in eventid:
-        if e.type == pygame.KEYDOWN and e.key == pygame.K_SPACE:
-            pause = not pause
+        # akna sulgemine (X nupp)
+        if e.type == pygame.QUIT:
+            jookseb = False
+
+        # klahvivajutused
+        if e.type == pygame.KEYDOWN:
+            if e.key == pygame.K_ESCAPE:
+                jookseb = False
+            if e.key == pygame.K_SPACE:
+                pause = not pause
+            if e.key == pygame.K_1:
+                toidu_säte = toidu_kogus["nälg"]
+            if e.key == pygame.K_2:
+                toidu_säte = toidu_kogus["balanss"]
+            if e.key == pygame.K_3:
+                toidu_säte = toidu_kogus["küllus"]
+
+
+    # break peab olema for-tsüklist väljas, muidu katkestaks see ainult for tsükkli, mitte while
+    if not jookseb:
+        break
 
     ekraan.fill("white")
     pygame.draw.rect(ekraan, (235, 235, 235), (0, 0, PANEELI_LAIUS * skaala, KÕRGUS * skaala))  # paneeli taust vasakul
     joonista_graafikud(ekraan, ajalugu)
+
+    iga, mitu = toidu_säte  # paki paar lahti
+    if kaader % iga == 0:  # iga 'iga' kaadri tagant lisame 'mitu' toitu
+        lisa_toitu(mitu)
 
     # iga organism teeb ühe sammu (kutsume välja tema enda meetodi samm)
     elus_organismid = []
@@ -224,8 +266,6 @@ while True:  # Game loop
 
     organismid = elus_organismid.copy() # kõik kelle energi oli suurem kui 0 salvestatakse abijärjendist nö main järjendisse
 
-    lisa_toitu(1)
-
     # joonistame toidu ja organismid
     for x, y in toit:
         pygame.draw.rect(ekraan, "green", ((MAAILMA_ALGUS + x) * skaala, y * skaala, 5 * skaala, 5 * skaala))  # 5x5 ruut, nihutatud paneeli võrra ja skaleeritud
@@ -237,7 +277,7 @@ while True:  # Game loop
 
     # uuendame kaadrit
     pygame.display.update() # uuendame kaadrit
-    pygame.time.wait(1) # 10 kaadrit sekundis
+    pygame.time.wait(10) # 100 kaadrit sekundis
 
     kaader += 1
 
