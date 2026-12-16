@@ -240,7 +240,6 @@ while True:  # Game loop
             if e.key == pygame.K_3:
                 toidu_säte = toidu_kogus["küllus"]
 
-
     # break peab olema for-tsüklist väljas, muidu katkestaks see ainult for tsükkli, mitte while
     if not jookseb:
         break
@@ -248,37 +247,39 @@ while True:  # Game loop
     ekraan.fill("white")
     pygame.draw.rect(ekraan, (235, 235, 235), (0, 0, PANEELI_LAIUS * skaala, KÕRGUS * skaala))  # paneeli taust vasakul
     joonista_graafikud(ekraan, ajalugu)
-
-    iga, mitu = toidu_säte  # paki paar lahti
-    if kaader % iga == 0:  # iga 'iga' kaadri tagant lisame 'mitu' toitu
-        lisa_toitu(mitu)
-
-    # iga organism teeb ühe sammu (kutsume välja tema enda meetodi samm)
-    elus_organismid = []
-    for organism in organismid:
-        organism.samm(toit)
-
-        if organism.energia > 0:
-            elus_organismid.append(organism) # siin on parem lugeda elus organisme, kes jatkavad eksisteerimist kui otsida neid kes lakkavad
-
-        if organism.energia > 120:
-            elus_organismid.append(organism.paljune()) # kui organismi energia kasvad üle 120 siis ta paljuneb
-
-    organismid = elus_organismid.copy() # kõik kelle energi oli suurem kui 0 salvestatakse abijärjendist nö main järjendisse
-
+    
     # joonistame toidu ja organismid
     for x, y in toit:
         pygame.draw.rect(ekraan, "green", ((MAAILMA_ALGUS + x) * skaala, y * skaala, 5 * skaala, 5 * skaala))  # 5x5 ruut, nihutatud paneeli võrra ja skaleeritud
     for organism in organismid:
         organism.joonista(ekraan)
 
-    if kaader % 10 == 0: # igas kümnes kaader mõõdame seisu ja salvestame selle ajalukkku
-        ajalugu.append(mõõda(kaader, organismid))
+    # iga organism teeb ühe sammu (kutsume välja tema enda meetodi samm)
+    elus_organismid = []
 
-    # uuendame kaadrit
+    if not pause:
+        for organism in organismid:
+            organism.samm(toit)
+        
+            if organism.energia > 0:
+                elus_organismid.append(organism) # siin on parem lugeda elus organisme, kes jatkavad eksisteerimist kui otsida neid kes lakkavad
+        
+            if organism.energia > 120:
+                elus_organismid.append(organism.paljune()) # kui organismi energia kasvad üle 120 siis ta paljuneb
+        
+        organismid = elus_organismid.copy() # kõik kelle energia oli suurem kui 0 salvestatakse abijärjendist nö main järjendisse
+
+        iga, mitu = toidu_säte  # pakime paari lahti
+        if kaader % iga == 0:  # mitme kaadri tagant me mitu toitu lisame
+            lisa_toitu(mitu)
+
+        if kaader % 10 == 0: # igas kümnes kaader mõõdame seisu ja salvestame selle ajalukkku
+            ajalugu.append(mõõda(kaader, organismid))
+
+        # uuendame kaadrit
+        kaader += 1
+        
     pygame.display.update() # uuendame kaadrit
     pygame.time.wait(10) # 100 kaadrit sekundis
-
-    kaader += 1
 
 pygame.quit()
