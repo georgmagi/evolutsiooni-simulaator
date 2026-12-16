@@ -110,8 +110,8 @@ class Organism:
         self.energia /= 2 # paljuneja annab pool oma energiat ära
         järglase_geenid = {}
         for nimi, kaal in self.geenid.items():
-            uus_kaal = kaal * math.exp(random.gauss(0, 0.1)) # e^x tagastab alati positiivse väärtuse ja korrutades pole kaalude triivimine probleem, normaaljaotus on keskendunud 0 ümber, nii et enamasti on muutus väike
-            järglase_geenid[nimi] = uus_kaal
+            uus_kaal = kaal * math.exp(random.gauss(0, 0.1)) # e^x tagastab alati positiivse väärtuse ja korrutades pole kaalude triivimine probleem,
+            järglase_geenid[nimi] = uus_kaal                 # normaaljaotus on keskendunud 0 ümber, nii et enamasti on muutus väike
         järglase_suund = self.suund + random.uniform(-math.pi/2, math.pi/2)
         järglase_energia = self.energia
         return Organism(self.x, self.y, järglase_suund, järglase_energia, järglase_geenid)
